@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HOD Bevilgningsanalyse 2015–2026</title>
+  <style>
+    :root {
+      --bg: #f0f4f8;
+      --surface: #ffffff;
+      --border: #dde3ea;
+      --text: #1a2332;
+      --text-dim: #5a6a7e;
+      --text-faint: #94a3b8;
+      --accent: #1e3a5f;
+      --accent-mid: #2563eb;
+      --accent-pale: #eff6ff;
+      --sidebar-w: 288px;
+      --header-h: 58px;
+      --ctrl-h: 46px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-size: 13px; color: var(--text); background: var(--bg); }
+
+    /* ── Header ── */
+    #hdr {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); z-index: 20;
+      background: var(--accent); color: #fff;
+      display: flex; align-items: center; padding: 0 20px; gap: 14px;
+    }
+    #hdr-flag { font-size: 22px; flex-shrink: 0; }
+    #hdr h1 { font-size: 15px; font-weight: 600; line-height: 1.25; }
+    #hdr small { font-size: 11px; opacity: 0.65; display: block; margin-top: 2px; }
+    #hdr-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.5px; }
+    .badge-demo { background: #f59e0b; color: #fff; }
+
+    /* ── Layout ── */
+    #layout { position: fixed; top: var(--header-h); bottom: 0; left: 0; right: 0; display: flex; }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: var(--sidebar-w); min-width: var(--sidebar-w);
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    #sb-top { padding: 10px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    #sb-top p { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; }
+    #sel-count { font-size: 10px; color: var(--text-faint); }
+    #sb-actions { display: flex; gap: 6px; margin-top: 6px; }
+    #sb-actions button {
+      flex: 1; font-size: 11px; padding: 4px 0; cursor: pointer;
+      border: 1px solid var(--border); border-radius: 4px;
+      background: var(--bg); color: var(--text-dim);
+      transition: all 0.1s;
+    }
+    #sb-actions button:hover { border-color: var(--accent-mid); color: var(--accent-mid); background: var(--accent-pale); }
+    #tree { flex: 1; overflow-y: auto; }
+    #tree::-webkit-scrollbar { width: 4px; }
+    #tree::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Tree: kapittel */
+    .kap-block { border-bottom: 1px solid var(--border); }
+    .kap-row {
+      display: flex; align-items: center; padding: 7px 10px; gap: 5px;
+      cursor: pointer; user-select: none; transition: background 0.1s;
+    }
+    .kap-row:hover { background: var(--bg); }
+    .kap-row.active { background: var(--accent-pale); }
+    .expand-btn {
+      width: 16px; height: 16px; display: flex; align-items: center; justify-content: center;
+      font-size: 8px; color: var(--text-faint); flex-shrink: 0;
+      transition: transform 0.15s; cursor: pointer;
+    }
+    .expand-btn.open { transform: rotate(90deg); }
+    .kap-check { width: 14px; height: 14px; flex-shrink: 0; cursor: pointer; accent-color: var(--accent-mid); }
+    .kap-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .kap-meta { flex: 1; min-width: 0; }
+    .kap-meta .knum { font-size: 10px; color: var(--text-faint); font-weight: 500; }
+    .kap-meta .knam { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Tree: poster */
+    .post-list { display: none; background: #f7f9fc; }
+    .post-list.open { display: block; }
+    .post-row {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 5px 10px 5px 34px; cursor: pointer; transition: background 0.1s;
+      border-top: 1px solid var(--border);
+    }
+    .post-row:hover { background: #eef3f9; }
+    .post-row.active { background: var(--accent-pale); }
+    .post-check { width: 13px; height: 13px; flex-shrink: 0; cursor: pointer; accent-color: var(--accent-mid); margin-top: 2px; }
+    .post-meta .pnum { font-size: 10px; color: var(--text-faint); }
+    .post-meta .pnam { font-size: 11px; color: var(--text); }
+
+    /* ── Main ── */
+    #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+    #controls {
+      height: var(--ctrl-h); padding: 0 16px; flex-shrink: 0;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .cg { display: flex; align-items: center; gap: 5px; }
+    .cg label { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+    select {
+      font-size: 12px; padding: 4px 8px; border: 1px solid var(--border);
+      border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer;
+    }
+    select:focus { outline: none; border-color: var(--accent-mid); }
+    .vsep { width: 1px; height: 22px; background: var(--border); }
+    button.act {
+      font-size: 12px; padding: 5px 12px; cursor: pointer;
+      border: 1px solid var(--border); border-radius: 4px;
+      background: var(--bg); color: var(--text-dim);
+      display: flex; align-items: center; gap: 5px; transition: all 0.1s;
+    }
+    button.act:hover { border-color: var(--accent-mid); color: var(--accent-mid); background: var(--accent-pale); }
+
+    /* ── Chart area ── */
+    #chart-area { flex: 1; overflow-y: auto; padding: 14px 16px 20px; }
+
+    #empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100%; gap: 6px; color: var(--text-dim);
+    }
+    #empty .ei { font-size: 44px; margin-bottom: 4px; }
+    #empty p { font-size: 14px; font-weight: 500; }
+    #empty small { font-size: 12px; color: var(--text-faint); }
+
+    #chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; display: none; }
+    #legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); }
+    .leg-swatch { width: 22px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+    #canvas-wrap { position: relative; width: 100%; height: 310px; }
+
+    #metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; display: none; }
+    .mcard { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+    .mcard .ml { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mcard .mv { font-size: 21px; font-weight: 600; }
+    .mcard .ms { font-size: 11px; margin-top: 2px; }
+    .ms.up { color: #15803d; }
+    .ms.dn { color: #dc2626; }
+
+    .note { font-size: 11px; color: var(--text-faint); padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; line-height: 1.6; }
+    .note code { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 10.5px; background: var(--bg); padding: 0 4px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header id="hdr">
+  <span id="hdr-flag">🏛️</span>
+  <div>
+    <h1>Helse- og omsorgsdepartementet – Bevilgningsanalyse</h1>
+    <small>Utvikling per kapittel og post · 2015–2026 · Kilde: DFØ Statsregnskapet (statsregnskapet.dfo.no)</small>
+  </div>
+  <div id="hdr-right">
+    <span class="badge badge-demo">Demo-data</span>
+  </div>
+</header>
+
+<div id="layout">
+  <!-- ── Sidebar ── -->
+  <aside id="sidebar">
+    <div id="sb-top">
+      <p>Velg kapitler og/eller poster</p>
+      <span id="sel-count">Ingen valgt</span>
+      <div id="sb-actions">
+        <button onclick="clearAll()">Fjern alle</button>
+        <button onclick="selectAllKap()">Velg alle kap.</button>
+      </div>
+    </div>
+    <div id="tree"></div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <div id="main">
+    <div id="controls">
+      <div class="cg">
+        <label>Visning</label>
+        <select id="vis" onchange="refresh()">
+          <option value="abs">Milliarder kr</option>
+          <option value="idx">Indeks 2015 = 100</option>
+          <option value="pct">% endring år/år</option>
+        </select>
+      </div>
+      <div class="cg">
+        <label>Graftype</label>
+        <select id="typ" onchange="refresh()">
+          <option value="line">Linje</option>
+          <option value="bar">Stolpe</option>
+        </select>
+      </div>
+      <div class="vsep"></div>
+      <button class="act" onclick="dlCSV()">↓ Last ned CSV</button>
+    </div>
+
+    <div id="chart-area">
+      <div id="empty">
+        <div class="ei">📊</div>
+        <p>Ingen poster valgt</p>
+        <small>Velg et kapittel eller ekspander for å velge enkeltposter</small>
+      </div>
+
+      <div id="chart-card">
+        <div id="legend"></div>
+        <div id="canvas-wrap">
+          <canvas id="mainChart" role="img" aria-label="Tidsserie for bevilgninger i Helse- og omsorgsdepartementet 2015–2026"></canvas>
+        </div>
+      </div>
+
+      <div id="metrics"></div>
+
+      <div class="note">
+        ⚠️ <strong>Merk:</strong> Tallene er illustrative og basert på realistiske størrelsesforhold, men ikke hentet direkte fra DFØ.
+        Kjør <code>hod_budsjett_analyse.py</code> for faktiske data, og oppdater <code>const DATA</code>-objektet i denne filen.
+        Struktur følger <em>bevilgninger_full_historikk.csv</em> fra statsregnskapet.dfo.no (kolonner: Kapittel_id, Post_id, År, Bevilgning_beløp).
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════
+   DATA
+   Struktur: DATA[kapittel_id].poster[post_id].data[år_index]
+   Beløp i millioner kroner (vises som mrd i UI)
+   År-indeks: 0 = 2015, 1 = 2016, ..., 11 = 2026
+   ═══════════════════════════════════════════════════════ */
+const YEARS = [2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026];
+
+const DATA = {
+  '732': {
+    navn: 'Regionale helseforetak', farge: '#1d4ed8',
+    poster: {
+      '70': { navn: 'Helse Sør-Øst RHF',          data: [57500,60000,63500,66500,70500,75500,80000,83800,88300,93800,98500,102200] },
+      '72': { navn: 'Helse Vest RHF',               data: [21000,21900,23200,24200,25600,27300,28900,30200,31800,33700,35400,36700] },
+      '73': { navn: 'Helse Midt-Norge RHF',          data: [16200,16900,17800,18600,19700,21000,22200,23200,24400,25900,27200,28100] },
+      '74': { navn: 'Helse Nord RHF',               data: [14000,14600,15400,16100,17000,18100,19100,19900,21000,22300,23400,24200] },
+      '21': { navn: 'Spesielle driftsutgifter',      data: [310,340,350,330,370,420,350,340,390,410,430,450] },
+    }
+  },
+  '761': {
+    navn: 'Omsorgstjeneste', farge: '#059669',
+    poster: {
+      '60': { navn: 'Kommunale omsorgstjenester',          data: [7200,7700,8100,8600,9100,9700,10200,10700,11300,11900,12500,13000] },
+      '67': { navn: 'Brukerstyrt personlig assistanse',     data: [1200,1300,1380,1450,1540,1650,1750,1850,1960,2060,2170,2260] },
+      '21': { navn: 'Spesielle driftsutgifter',             data: [620,670,720,750,800,860,910,950,990,1040,1090,1130] },
+      '70': { navn: 'Tilskudd',                             data: [480,510,540,570,610,650,690,730,780,820,870,910] },
+    }
+  },
+  '762': {
+    navn: 'Primærhelsetjeneste', farge: '#d97706',
+    poster: {
+      '61': { navn: 'Fastleger – tilskudd',          data: [3400,3650,3850,4100,4450,4850,5150,5450,5800,6150,6600,7000] },
+      '70': { navn: 'Tilskudd',                      data: [850,910,960,1020,1100,1190,1270,1340,1420,1510,1620,1720] },
+      '62': { navn: 'Legevakt og akuttmedisin',       data: [480,510,540,570,600,630,660,680,710,740,770,800] },
+      '21': { navn: 'Spesielle driftsutgifter',       data: [450,480,510,550,590,640,680,720,770,820,880,930] },
+    }
+  },
+  '765': {
+    navn: 'Psykisk helse og rusarbeid', farge: '#7c3aed',
+    poster: {
+      '60': { navn: 'Kommunale tjenester',            data: [3800,4000,4200,4400,4700,5000,5300,5600,5900,6200,6600,7000] },
+      '70': { navn: 'Tilskudd',                       data: [1850,1970,2050,2170,2290,2430,2560,2700,2850,3010,3200,3370] },
+      '73': { navn: 'Tilskudd rusbehandling',         data: [870,920,960,1010,1060,1130,1190,1260,1330,1410,1500,1590] },
+      '21': { navn: 'Spesielle driftsutgifter',       data: [280,300,310,330,350,370,390,410,430,460,490,520] },
+    }
+  },
+  '720': {
+    navn: 'Helsedirektoratet', farge: '#c2410c',
+    poster: {
+      '01': { navn: 'Driftsutgifter',                data: [520,540,560,580,600,620,640,660,690,720,760,800] },
+      '21': { navn: 'Spesielle driftsutgifter',       data: [380,400,420,440,460,490,520,550,590,630,680,720] },
+      '70': { navn: 'Tilskudd',                       data: [320,310,300,300,300,290,290,290,300,300,290,280] },
+    }
+  },
+  '780': {
+    navn: 'Forskning', farge: '#0891b2',
+    poster: {
+      '50': { navn: 'Norges forskningsråd',           data: [850,890,930,970,1020,1080,1130,1190,1260,1340,1430,1520] },
+      '21': { navn: 'Spesielle driftsutgifter',       data: [120,130,140,150,160,170,175,180,190,200,210,220] },
+      '70': { navn: 'Tilskudd',                       data: [180,190,200,210,220,235,250,265,280,300,320,340] },
+    }
+  }
+};
+
+/* Dash patterns for posts within a chapter */
+const DASHES = [[], [6,3], [3,3], [8,3,2,3], [4,4]];
+
+function postDash(kapId, postId) {
+  const idx = Object.keys(DATA[kapId].poster).indexOf(postId);
+  return DASHES[idx % DASHES.length];
+}
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+   sel: Set of keys – 'k:732' (kapittel aggregate)
+                       'p:732:70' (enkeltpost)
+   exp: Set of expanded kapittel IDs
+   ═══════════════════════════════════════════════════════ */
+const sel = new Set();
+const exp = new Set();
+let chart = null;
+
+/* ── Selection helpers ── */
+function toggleKap(kapId)        { toggle('k:' + kapId); }
+function togglePost(kapId, pid)  { toggle('p:' + kapId + ':' + pid); }
+function toggle(key)             { sel.has(key) ? sel.delete(key) : sel.add(key); refresh(); }
+function toggleExp(kapId)        { exp.has(kapId) ? exp.delete(kapId) : exp.add(kapId); renderTree(); }
+function clearAll()              { sel.clear(); refresh(); }
+function selectAllKap()          { Object.keys(DATA).forEach(k => sel.add('k:' + k)); refresh(); }
+
+/* ── Data helpers ── */
+function kapSum(kapId) {
+  return YEARS.map((_, i) =>
+    Object.values(DATA[kapId].poster).reduce((s, p) => s + p.data[i], 0) / 1000
+  );
+}
+function postArr(kapId, postId) {
+  return DATA[kapId].poster[postId].data.map(v => v / 1000);
+}
+function transform(raw, mode) {
+  if (mode === 'abs') return raw.map(v => +v.toFixed(3));
+  if (mode === 'idx') return raw.map(v => raw[0] ? +(v / raw[0] * 100).toFixed(1) : null);
+  if (mode === 'pct') return raw.map((v, i) => i === 0 ? null : raw[i-1] ? +((v - raw[i-1]) / raw[i-1] * 100).toFixed(1) : null);
+  return raw;
+}
+function rgba(hex, a) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+/* ── Build series from selection ── */
+function buildSeries() {
+  const mode = document.getElementById('vis').value;
+  const series = [];
+  sel.forEach(key => {
+    if (key.startsWith('k:')) {
+      const kapId = key.slice(2);
+      const kap = DATA[kapId];
+      const raw = kapSum(kapId);
+      series.push({ label: `Kap ${kapId} ${kap.navn} (samlet)`, raw, color: kap.farge, dash: [], displayData: transform(raw, mode) });
+    } else if (key.startsWith('p:')) {
+      const parts = key.split(':');          // ['p', kapId, postId]
+      const kapId = parts[1], postId = parts[2];
+      const kap = DATA[kapId];
+      const raw = postArr(kapId, postId);
+      series.push({ label: `${kapId}.${postId} ${kap.poster[postId].navn}`, raw, color: kap.farge, dash: postDash(kapId, postId), displayData: transform(raw, mode) });
+    }
+  });
+  return series;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER SIDEBAR TREE
+   ═══════════════════════════════════════════════════════ */
+function renderTree() {
+  const tree = document.getElementById('tree');
+  tree.innerHTML = '';
+
+  Object.entries(DATA).forEach(([kapId, kap]) => {
+    const isExp     = exp.has(kapId);
+    const kapSel    = sel.has('k:' + kapId);
+    const anyPost   = Object.keys(kap.poster).some(pid => sel.has(`p:${kapId}:${pid}`));
+
+    const block = document.createElement('div');
+    block.className = 'kap-block';
+
+    /* Kapittel row */
+    const row = document.createElement('div');
+    row.className = 'kap-row' + (kapSel || anyPost ? ' active' : '');
+    row.onclick = () => toggleExp(kapId);
+
+    const expandBtn = document.createElement('span');
+    expandBtn.className = 'expand-btn' + (isExp ? ' open' : '');
+    expandBtn.textContent = '▶';
+    expandBtn.onclick = e => { e.stopPropagation(); toggleExp(kapId); };
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox'; chk.className = 'kap-check'; chk.checked = kapSel;
+    chk.onclick = e => e.stopPropagation();
+    chk.onchange = () => toggleKap(kapId);
+
+    const dot = document.createElement('span');
+    dot.className = 'kap-dot'; dot.style.background = kap.farge;
+
+    const meta = document.createElement('div');
+    meta.className = 'kap-meta';
+    meta.innerHTML = `<div class="knum">Kapittel ${kapId}</div><div class="knam">${kap.navn}</div>`;
+
+    row.append(expandBtn, chk, dot, meta);
+
+    /* Posts list */
+    const postList = document.createElement('div');
+    postList.className = 'post-list' + (isExp ? ' open' : '');
+
+    Object.entries(kap.poster).forEach(([postId, post]) => {
+      const pSel = sel.has(`p:${kapId}:${postId}`);
+      const pRow = document.createElement('div');
+      pRow.className = 'post-row' + (pSel ? ' active' : '');
+      pRow.onclick = () => togglePost(kapId, postId);
+
+      const pChk = document.createElement('input');
+      pChk.type = 'checkbox'; pChk.className = 'post-check'; pChk.checked = pSel;
+      pChk.onclick = e => e.stopPropagation();
+      pChk.onchange = () => togglePost(kapId, postId);
+
+      const pMeta = document.createElement('div');
+      pMeta.className = 'post-meta';
+      pMeta.innerHTML = `<div class="pnum">Post ${postId}</div><div class="pnam">${post.navn}</div>`;
+
+      pRow.append(pChk, pMeta);
+      postList.appendChild(pRow);
+    });
+
+    block.append(row, postList);
+    tree.appendChild(block);
+  });
+
+  /* Update selection count */
+  const n = sel.size;
+  document.getElementById('sel-count').textContent = n ? `${n} element${n > 1 ? 'er' : ''} valgt` : 'Ingen valgt';
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER CHART & METRICS
+   ═══════════════════════════════════════════════════════ */
+function renderChart(series) {
+  const mode = document.getElementById('vis').value;
+  const type = document.getElementById('typ').value;
+
+  const hasData = series.length > 0;
+  document.getElementById('empty').style.display    = hasData ? 'none'  : 'flex';
+  document.getElementById('chart-card').style.display = hasData ? 'block' : 'none';
+  document.getElementById('metrics').style.display  = hasData ? 'grid'  : 'none';
+  if (!hasData) return;
+
+  /* Legend */
+  const legEl = document.getElementById('legend');
+  legEl.innerHTML = '';
+  series.forEach(s => {
+    const item = document.createElement('div');
+    item.className = 'leg-item';
+    const sw = document.createElement('div');
+    sw.className = 'leg-swatch';
+    sw.style.background = s.color;
+    if (s.dash.length) {
+      const d = s.dash;
+      sw.style.backgroundImage = `repeating-linear-gradient(90deg,${s.color} 0,${s.color} ${d[0]}px,transparent ${d[0]}px,transparent ${d[0]+d[1]}px)`;
+      sw.style.background = 'none';
+      sw.style.backgroundImage = `repeating-linear-gradient(90deg,${s.color} 0,${s.color} ${d[0]}px,transparent ${d[0]}px,transparent ${d[0]+d[1]}px)`;
+    }
+    item.append(sw, document.createTextNode(s.label));
+    legEl.appendChild(item);
+  });
+
+  /* Chart */
+  const ctx = document.getElementById('mainChart');
+  if (chart) chart.destroy();
+
+  chart = new Chart(ctx, {
+    type: type,
+    data: {
+      labels: YEARS,
+      datasets: series.map(s => ({
+        label: s.label,
+        data: s.displayData,
+        borderColor: s.color,
+        backgroundColor: type === 'bar' ? rgba(s.color, 0.72) : rgba(s.color, 0.07),
+        borderWidth: type === 'bar' ? 0 : (s.dash.length ? 2 : 2.5),
+        borderDash: s.dash,
+        pointRadius: type === 'line' ? 3 : 0,
+        pointHoverRadius: 5,
+        pointBackgroundColor: s.color,
+        tension: 0.3,
+        fill: false,
+        spanGaps: true,
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y;
+              if (v === null || v === undefined) return null;
+              const sfx = mode === 'abs' ? ' mrd kr' : mode === 'pct' ? '%' : '';
+              return ` ${ctx.dataset.label}: ${v.toFixed(mode === 'abs' ? 2 : 1)}${sfx}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(0,0,0,0.04)' },
+          ticks: { font: { size: 11 } }
+        },
+        y: {
+          grid: { color: 'rgba(0,0,0,0.04)' },
+          ticks: {
+            font: { size: 11 },
+            callback: v => {
+              if (v === null) return '';
+              if (mode === 'abs') return v.toFixed(v >= 10 ? 0 : 1) + ' mrd';
+              if (mode === 'pct') return v.toFixed(1) + '%';
+              return v.toFixed(0);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  /* Metric cards */
+  const metricsEl = document.getElementById('metrics');
+  metricsEl.innerHTML = '';
+  series.forEach(s => {
+    const last = s.raw[s.raw.length - 1];
+    const first = s.raw[0];
+    const pct = first ? (last - first) / first * 100 : 0;
+    const card = document.createElement('div');
+    card.className = 'mcard';
+    card.innerHTML = `
+      <div class="ml" title="${s.label}">${s.label}</div>
+      <div class="mv">${last.toFixed(last >= 10 ? 1 : 2)}<span style="font-size:12px;font-weight:400"> mrd</span></div>
+      <div class="ms ${pct >= 0 ? 'up' : 'dn'}">${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}% siden 2015</div>
+    `;
+    metricsEl.appendChild(card);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   REFRESH (re-render everything)
+   ═══════════════════════════════════════════════════════ */
+function refresh() {
+  renderTree();
+  renderChart(buildSeries());
+}
+
+/* ═══════════════════════════════════════════════════════
+   CSV EXPORT
+   Eksporterer rådata (mrd kr) for valgte serier
+   ═══════════════════════════════════════════════════════ */
+function dlCSV() {
+  const series = buildSeries();
+  if (!series.length) { alert('Velg minst én post eller et kapittel først.'); return; }
+  const rows = [['Serie', ...YEARS].join(';')];
+  series.forEach(s => rows.push([`"${s.label}"`, ...s.raw.map(v => v.toFixed(3).replace('.', ','))].join(';')));
+  const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'hod_bevilgninger.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ── Init ── */
+renderTree();
+</script>
+</body>
+</html>
